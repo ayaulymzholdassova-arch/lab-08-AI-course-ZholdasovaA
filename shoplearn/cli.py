@@ -1,9 +1,11 @@
 """The command line: python -m shoplearn."""
 
 import argparse
+import json
 import sys
 
 from shoplearn.checkpoint import CheckpointError, load, save
+from shoplearn.reports import compare, evaluate
 from shoplearn.training import Settings, new_learner, train
 
 
@@ -59,6 +61,14 @@ def _train(args):
     print(f"trained {learner.days} days in total, saved {args.out}")
 
 
+def _evaluate(args):
+    print(json.dumps(evaluate(load(args.file))))
+
+
+def _compare(args):
+    print(json.dumps(compare(args.fee, args.days, args.n_seeds)))
+
+
 def build_parser():
     parser = argparse.ArgumentParser(prog="python -m shoplearn", allow_abbrev=False)
     commands = parser.add_subparsers(required=True, metavar="command")
@@ -73,6 +83,16 @@ def build_parser():
     train_cmd.add_argument("--half-life", type=_number(lambda x: x > 0, "above 0"))
     train_cmd.add_argument("--epsilon", type=_number(lambda x: 0 <= x <= 1, "in [0, 1]"))
     train_cmd.set_defaults(run=_train)
+
+    evaluate_cmd = commands.add_parser("evaluate", help="report how good a policy is")
+    evaluate_cmd.add_argument("file")
+    evaluate_cmd.set_defaults(run=_evaluate)
+
+    compare_cmd = commands.add_parser("compare", help="compare the three routes")
+    compare_cmd.add_argument("--fee", type=_integer(0), required=True)
+    compare_cmd.add_argument("--days", type=_integer(1), required=True)
+    compare_cmd.add_argument("--n-seeds", type=_integer(2), required=True)
+    compare_cmd.set_defaults(run=_compare)
     return parser
 
 
