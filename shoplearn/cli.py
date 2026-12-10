@@ -3,7 +3,7 @@
 import argparse
 import sys
 
-from shoplearn.checkpoint import CheckpointError, save
+from shoplearn.checkpoint import CheckpointError, load, save
 from shoplearn.training import Settings, new_learner, train
 
 
@@ -37,8 +37,23 @@ def _given_settings(args):
     return {n: getattr(args, n) for n in names if getattr(args, n) is not None}
 
 
+def _resume(args):
+    """Load a checkpoint and make sure the command line agrees with it."""
+    learner = load(args.resume)
+    typed = {"fee": args.fee, "seed": args.seed, **_given_settings(args)}
+    for name, value in typed.items():
+        saved = getattr(learner.settings, name)
+        if value != saved:
+            option = name.replace("_", "-")
+            raise CheckpointError(f"--{option} {value} does not match the checkpoint ({saved})")
+    return learner
+
+
 def _train(args):
-    learner = new_learner(Settings(args.fee, args.seed, **_given_settings(args)))
+    if args.resume is None:
+        learner = new_learner(Settings(args.fee, args.seed, **_given_settings(args)))
+    else:
+        learner = _resume(args)
     train(learner, args.days)
     save(learner, args.out)
     print(f"trained {learner.days} days in total, saved {args.out}")
@@ -53,6 +68,7 @@ def build_parser():
     train_cmd.add_argument("--days", type=_integer(1), required=True)
     train_cmd.add_argument("--seed", type=_integer(0), required=True)
     train_cmd.add_argument("--out", required=True)
+    train_cmd.add_argument("--resume")
     train_cmd.add_argument("--alpha", type=_number(lambda x: 0 < x <= 1, "in (0, 1]"))
     train_cmd.add_argument("--half-life", type=_number(lambda x: x > 0, "above 0"))
     train_cmd.add_argument("--epsilon", type=_number(lambda x: 0 <= x <= 1, "in [0, 1]"))
